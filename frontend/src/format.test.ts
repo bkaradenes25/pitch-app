@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { batterOptions, errMsg, findBatter, pct, pp, standFor, stuffLine, xwoba } from "./format";
+import { batterOptions, cellLabel, cellValue, errMsg, findBatter, pct, pp, runs100, standFor, stuffLine, xwoba } from "./format";
 import type { BatterListItem, Stuff } from "./types";
 
 describe("formatting helpers", () => {
@@ -57,5 +57,23 @@ describe("number and pitch-quality formatting", () => {
     expect(stuffLine({ ...full, spin: null, hb_in: null })).toBe("94.2 mph · 15.6 in vertical");
     expect(stuffLine({ ...full, source: "league" })).toMatch(/\(league average for this pitch\)$/);
     expect(stuffLine({ velo: null, spin: null, ext: null, ivb_in: null, hb_in: null, source: "league" })).toBe("");
+  });
+});
+
+describe("run-value formatting", () => {
+  it("shows runs saved per 100 pitches with a sign", () => {
+    expect(runs100(0.012)).toBe("+1.2");
+    expect(runs100(-0.03)).toBe("−3.0");
+    expect(runs100(0)).toBe("+0.0");
+    expect(runs100(-0.00001)).toBe("+0.0"); // rounds to zero: no minus sign on a zero
+  });
+  it("picks the cell value by metric and falls back to probability without runs", () => {
+    const c = { prob: 0.4, rv: 0.02 };
+    expect(cellValue(c, "rv")).toBe(0.02);
+    expect(cellValue(c, "prob")).toBe(0.4);
+    expect(cellValue({ prob: 0.4 }, "rv")).toBe(0.4);
+    expect(cellLabel(c, "rv")).toBe("+2.0");
+    expect(cellLabel(c, "prob")).toBe("40.0%");
+    expect(cellLabel({ prob: 0.4 }, "rv")).toBe("40.0%");
   });
 });

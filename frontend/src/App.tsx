@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { PitchBackdrop } from "./components/PitchBackdrop";
+import { applyTheme, readTheme, type Theme } from "./theme";
 import { Live } from "./views/Live";
 import { Replay } from "./views/Replay";
 import { Sandbox } from "./views/Sandbox";
@@ -7,8 +9,12 @@ type Tab = "live" | "sandbox" | "replay";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("sandbox");
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  useEffect(() => applyTheme(theme), [theme]);
   const tabClass = (t: Tab) => (tab === t ? "on" : "");
   return (
+    <>
+    <PitchBackdrop theme={theme} />
     <div className="app">
       <header>
         <h1>⚾ Pitch Recommender</h1>
@@ -22,9 +28,17 @@ export default function App() {
           <button className={tabClass("replay")} onClick={() => setTab("replay")}>
             Replay &amp; Scoreboard
           </button>
+          <button
+            className="theme-toggle"
+            aria-label={theme === "night" ? "Switch to day theme" : "Switch to night theme"}
+            onClick={() => setTheme(theme === "night" ? "day" : "night")}
+          >
+            {theme === "night" ? "🌙 Night game" : "☀️ Day game"}
+          </button>
         </nav>
       </header>
       {tab === "live" ? <Live /> : tab === "replay" ? <Replay /> : <Sandbox />}
     </div>
+    </>
   );
 }

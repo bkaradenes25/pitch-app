@@ -6,6 +6,8 @@
  * toward -Z, X is the catcher's right, Y is up, and the pitcher is at Z = -60.5.
  */
 import * as THREE from "three";
+import { cellValue, type Metric } from "./format";
+import { pitchColor } from "./pitchColors";
 import { flightTime, PLATE_Y, samplePath } from "./trajectory";
 import type { GridCell, PlotPitch, Trajectory } from "./types";
 
@@ -23,11 +25,7 @@ export function probColor(t: number): THREE.Color {
 
 export const barDepth = (t: number): number => 0.12 + 1.3 * Math.min(1, Math.max(0, t));
 
-const PITCH_COLORS: Record<string, number> = {
-  FF: 0xe05252, SI: 0xe0884a, FC: 0xd9b84a, SL: 0x7ac74f, ST: 0x4fc7a8, SV: 0x4fa8c7,
-  CU: 0x4f7ac7, KC: 0x6a4fc7, CH: 0xa84fc7, FS: 0xc74f9a, KN: 0x999999,
-};
-export const pitchColor = (type?: string | null): number => (type && PITCH_COLORS[type]) || 0xdddddd;
+export { pitchColor };
 
 /** Smallest positive spacing between distinct values (the grid is regular, but do not assume its size). */
 function spacing(values: number[], fallback: number): number {
@@ -41,32 +39,33 @@ export interface CellInfo {
   plate_x: number;
   plate_z: number;
   prob: number;
+  rv?: number;
   best: boolean;
 }
 
 /** One box per grid cell at the front of the plate, extruded toward the catcher; taller and greener = better. */
-export function buildHeatmap(grid: GridCell[]): THREE.Group {
+export function buildHeatmap(grid: GridCell[], metric: Metric = "prob"): THREE.Group {
   const group = new THREE.Group();
   group.name = "heatmap";
   if (!grid.length) return group;
-  const probs = grid.map((c) => c.prob);
-  const lo = Math.min(...probs);
-  const hi = Math.max(...probs);
+  const values = grid.map((c) => cellValue(c, metric));
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
   const norm = (p: number) => (hi > lo ? (p - lo) / (hi - lo) : 0.5);
   const w = spacing(grid.map((c) => c.plate_x), 0.3) * 0.92;
   const h = spacing(grid.map((c) => c.plate_z), 0.3) * 0.92;
-  const bestProb = hi;
   for (const cell of grid) {
-    const t = norm(cell.prob);
+    const v = cellValue(cell, metric);
+    const t = norm(v);
     const d = barDepth(t);
-    const best = cell.prob === bestProb;
+    const best = v === hi;
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, d),
       new THREE.MeshStandardMaterial({ color: probColor(t), roughness: 0.6, metalness: 0.05 }),
     );
     const [x, y, z] = toWorld(cell.plate_x, PLATE_Y, cell.plate_z);
     mesh.position.set(x, y, z + d / 2); // back face on the plate plane, growing toward the catcher
-    const info: CellInfo = { plate_x: cell.plate_x, plate_z: cell.plate_z, prob: cell.prob, best };
+    const info: CellInfo = { plate_x: cell.plate_x, plate_z: cell.plate_z, prob: cell.prob, rv: cell.rv, best };
     mesh.userData = info;
     group.add(mesh);
     if (best) {
@@ -134,6 +133,17 @@ export function buildZoneFrame(): THREE.Line {
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff }));
   line.name = "zone";
   return line;
+}
+
+/** A faint wall across the flight path at depth y: where the hitter has to decide. */
+export function buildTunnelMarker(y: number): THREE.Mesh {
+  const m = new THREE.Mesh(
+    new THREE.PlaneGeometry(6, 6),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, side: THREE.DoubleSide }),
+  );
+  m.position.set(0, 3, -y);
+  m.name = "tunnel-marker";
+  return m;
 }
 
 export function buildTarget(plate_x: number, plate_z: number): THREE.Mesh {

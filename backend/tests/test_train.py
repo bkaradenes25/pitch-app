@@ -250,3 +250,20 @@ def test_serving_lookups_reproduce_the_training_features(small_thresholds, modul
         assert xw == pytest.approx(r["bat_xwoba_vs_cat"], abs=1e-4)
         for col in QUALITY_RAW:
             assert q[col] == pytest.approx(r[col], abs=1e-3)
+
+
+def test_pitcher_mix_rows_sum_to_one_and_clusters_use_it():
+    rows = []
+    for pid, cat in ((1, "FF"), (2, "SL")):
+        for i in range(train.MIN_PITCHER_PITCHES):
+            rows.append(dict(pitcher=pid, pitch_cat="fastballs" if cat == "FF" else "breaking_balls"))
+    mix = train.pitcher_mix(pd.DataFrame(rows))
+    assert list(mix.columns) == train.PITCH_CATS and np.allclose(mix.sum(axis=1), 1.0)
+    assert mix.loc[1, "fastballs"] == 1.0 and mix.loc[2, "breaking_balls"] == 1.0
+
+
+def test_chrono_split_is_70_15_15_by_date_and_does_not_overlap():
+    df = pd.DataFrame({"game_date": pd.date_range("2026-04-01", periods=100)})
+    tr, va, te, t1, t2 = train.chrono_split(df)
+    assert (tr.sum(), va.sum(), te.sum()) == (70, 15, 15)
+    assert not (tr & va).any() and not (va & te).any() and df["game_date"][tr].max() < t1 <= df["game_date"][va].min()

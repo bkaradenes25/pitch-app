@@ -1,0 +1,343 @@
+{
+  "pitcher_diagnostics": [
+    {
+      "k": 2,
+      "inertia": 14.603755464845111,
+      "silhouette": 0.3285207958054525,
+      "stability": 0.926096270529792,
+      "stability_sd": 0.08142540709836367,
+      "smallest_cluster_share": 0.470954356846473
+    },
+    {
+      "k": 3,
+      "inertia": 9.822084558308514,
+      "silhouette": 0.36364529730325196,
+      "stability": 0.935663960838232,
+      "stability_sd": 0.05451695335215511,
+      "smallest_cluster_share": 0.3070539419087137
+    },
+    {
+      "k": 4,
+      "inertia": 7.800618270305089,
+      "silhouette": 0.3283188694231063,
+      "stability": 0.8393675676026782,
+      "stability_sd": 0.22812090416787648,
+      "smallest_cluster_share": 0.14315352697095435
+    },
+    {
+      "k": 5,
+      "inertia": 6.265882472424903,
+      "silhouette": 0.3429483700539617,
+      "stability": 0.808620021836267,
+      "stability_sd": 0.14443779386807132,
+      "smallest_cluster_share": 0.12448132780082988
+    },
+    {
+      "k": 6,
+      "inertia": 5.092181936449606,
+      "silhouette": 0.3621924706977298,
+      "stability": 0.8946591823559308,
+      "stability_sd": 0.07177395623314053,
+      "smallest_cluster_share": 0.04979253112033195
+    },
+    {
+      "k": 7,
+      "inertia": 4.397108530020371,
+      "silhouette": 0.3553303425244838,
+      "stability": 0.7367479082140318,
+      "stability_sd": 0.11826243388166134,
+      "smallest_cluster_share": 0.05186721991701245
+    },
+    {
+      "k": 8,
+      "inertia": 3.7889971317921214,
+      "silhouette": 0.361074628906864,
+      "stability": 0.7297085599703116,
+      "stability_sd": 0.11394787769082558,
+      "smallest_cluster_share": 0.04564315352697095
+    },
+    {
+      "k": 9,
+      "inertia": 3.3499070511567686,
+      "silhouette": 0.36689643237732655,
+      "stability": 0.6867084101331881,
+      "stability_sd": 0.14526681788062865,
+      "smallest_cluster_share": 0.04564315352697095
+    },
+    {
+      "k": 10,
+      "inertia": 3.0015926926905583,
+      "silhouette": 0.35171189777941614,
+      "stability": 0.6619657385382176,
+      "stability_sd": 0.13178366781353307,
+      "smallest_cluster_share": 0.03941908713692946
+    }
+  ],
+  "hitter_diagnostics": [
+    {
+      "k": 2,
+      "inertia": 3231.2120270943155,
+      "silhouette": 0.22627449148700546,
+      "stability": 0.968056949781151,
+      "stability_sd": 0.03803837080526004,
+      "smallest_cluster_share": 0.47783251231527096
+    },
+    {
+      "k": 3,
+      "inertia": 2859.60153200253,
+      "silhouette": 0.1578805462112754,
+      "stability": 0.8218431928242573,
+      "stability_sd": 0.1626178409671095,
+      "smallest_cluster_share": 0.2413793103448276
+    },
+    {
+      "k": 4,
+      "inertia": 2582.374048615281,
+      "silhouette": 0.1531505764053383,
+      "stability": 0.7987530284719853,
+      "stability_sd": 0.1137762599898881,
+      "smallest_cluster_share": 0.16995073891625614
+    },
+    {
+      "k": 5,
+      "inertia": 2430.1182152379547,
+      "silhouette": 0.1337897698620168,
+      "stability": 0.6767499326835026,
+      "stability_sd": 0.17267650451573527,
+      "smallest_cluster_share": 0.15024630541871922
+    },
+    {
+      "k": 6,
+      "inertia": 2300.0952236686117,
+      "silhouette": 0.12668006622564296,
+      "stability": 0.5124856032347908,
+      "stability_sd": 0.12800276996489382,
+      "smallest_cluster_share": 0.11330049261083744
+    },
+    {
+      "k": 7,
+      "inertia": 2211.01259110683,
+      "silhouette": 0.12938825884069846,
+      "stability": 0.5216946200404277,
+      "stability_sd": 0.08708306278866502,
+      "smallest_cluster_share": 0.10098522167487685
+    },
+    {
+      "k": 8,
+      "inertia": 2100.232017538942,
+      "silhouette": 0.12700258897818142,
+      "stability": 0.5217059695618438,
+      "stability_sd": 0.057097920315619485,
+      "smallest_cluster_share": 0.09359605911330049
+    },
+    {
+      "k": 9,
+      "inertia": 2022.028084820152,
+      "silhouette": 0.12474273947298303,
+      "stability": 0.4831658979215101,
+      "stability_sd": 0.08439572949818627,
+      "smallest_cluster_share": 0.0665024630541872
+    },
+    {
+      "k": 10,
+      "inertia": 1959.7025650564965,
+      "silhouette": 0.12656951540091815,
+      "stability": 0.46945651992876136,
+      "stability_sd": 0.06736902546219915,
+      "smallest_cluster_share": 0.05665024630541872
+    }
+  ],
+  "pitcher_profile": [
+    {
+      "cluster": 0,
+      "n": 69,
+      "fastballs": 0.761,
+      "breaking_balls": 0.167,
+      "offspeed": 0.072,
+      "other": 0.0
+    },
+    {
+      "cluster": 1,
+      "n": 101,
+      "fastballs": 0.429,
+      "breaking_balls": 0.498,
+      "offspeed": 0.073,
+      "other": 0.0
+    },
+    {
+      "cluster": 2,
+      "n": 134,
+      "fastballs": 0.511,
+      "breaking_balls": 0.208,
+      "offspeed": 0.281,
+      "other": 0.001
+    },
+    {
+      "cluster": 3,
+      "n": 178,
+      "fastballs": 0.584,
+      "breaking_balls": 0.33,
+      "offspeed": 0.085,
+      "other": 0.001
+    }
+  ],
+  "hitter_profile": [
+    {
+      "cluster": 0,
+      "n": 80,
+      "k_pct": 0.178,
+      "bb_pct": 0.077,
+      "xwoba_con": 0.3,
+      "whiff_pct": 0.196,
+      "hard_hit_pct": 0.178,
+      "avg_ev": 80.272,
+      "avg_la": 17.875,
+      "attack_angle": 6.915,
+      "attack_direction": -1.678,
+      "bat_speed": 65.805
+    },
+    {
+      "cluster": 1,
+      "n": 107,
+      "k_pct": 0.184,
+      "bb_pct": 0.095,
+      "xwoba_con": 0.35,
+      "whiff_pct": 0.211,
+      "hard_hit_pct": 0.249,
+      "avg_ev": 83.086,
+      "avg_la": 16.471,
+      "attack_angle": 7.365,
+      "attack_direction": 1.08,
+      "bat_speed": 69.208
+    },
+    {
+      "cluster": 2,
+      "n": 96,
+      "k_pct": 0.245,
+      "bb_pct": 0.064,
+      "xwoba_con": 0.363,
+      "whiff_pct": 0.269,
+      "hard_hit_pct": 0.239,
+      "avg_ev": 82.317,
+      "avg_la": 19.127,
+      "attack_angle": 9.088,
+      "attack_direction": -2.108,
+      "bat_speed": 70.729
+    },
+    {
+      "cluster": 3,
+      "n": 62,
+      "k_pct": 0.302,
+      "bb_pct": 0.101,
+      "xwoba_con": 0.384,
+      "whiff_pct": 0.32,
+      "hard_hit_pct": 0.255,
+      "avg_ev": 83.145,
+      "avg_la": 20.927,
+      "attack_angle": 13.358,
+      "attack_direction": -4.097,
+      "bat_speed": 70.572
+    },
+    {
+      "cluster": 4,
+      "n": 61,
+      "k_pct": 0.256,
+      "bb_pct": 0.101,
+      "xwoba_con": 0.447,
+      "whiff_pct": 0.299,
+      "hard_hit_pct": 0.304,
+      "avg_ev": 85.015,
+      "avg_la": 16.902,
+      "attack_angle": 10.327,
+      "attack_direction": 0.225,
+      "bat_speed": 73.095
+    }
+  ],
+  "downstream": {
+    "current": {
+      "auc": 0.7827386274611463,
+      "logloss": 0.5282920572204027
+    },
+    "no cluster features": {
+      "auc": 0.7825877554471005,
+      "logloss": 0.5283112153910796,
+      "vs_current": {
+        "diff": 1.9158170676776042e-05,
+        "lo": -0.00016772415213205894,
+        "hi": 0.00019537443503503822
+      }
+    },
+    "pitcher k=2": {
+      "auc": 0.7829027127176857,
+      "logloss": 0.5281321352020707,
+      "vs_current": {
+        "diff": -0.0001599220183321011,
+        "lo": -0.00024987089472125186,
+        "hi": -8.008107885744765e-05
+      }
+    },
+    "hitter k=2": {
+      "auc": 0.7827103755952143,
+      "logloss": 0.5282542357292757,
+      "vs_current": {
+        "diff": -3.782149112719465e-05,
+        "lo": -0.0001606262190984129,
+        "hi": 8.390306201264912e-05
+      }
+    },
+    "pitcher k=3": {
+      "auc": 0.7826460472197297,
+      "logloss": 0.528325767367296,
+      "vs_current": {
+        "diff": 3.371014689325344e-05,
+        "lo": -4.4240125819178965e-05,
+        "hi": 0.00011228462421820512
+      }
+    },
+    "hitter k=3": {
+      "auc": 0.7826885340912584,
+      "logloss": 0.5283158298223679,
+      "vs_current": {
+        "diff": 2.3772601965106483e-05,
+        "lo": -0.000110396028559334,
+        "hi": 0.0001444933643649559
+      }
+    },
+    "pitcher k=6": {
+      "auc": 0.7826986418456842,
+      "logloss": 0.5283037605448623,
+      "vs_current": {
+        "diff": 1.1703324459529785e-05,
+        "lo": -9.796351073213194e-05,
+        "hi": 0.00010572652332777754
+      }
+    },
+    "hitter k=6": {
+      "auc": 0.7826549663415404,
+      "logloss": 0.5283924302612283,
+      "vs_current": {
+        "diff": 0.00010037304082551461,
+        "lo": -3.225781229899189e-05,
+        "hi": 0.00022127058656866942
+      }
+    },
+    "pitcher k=8": {
+      "auc": 0.7828678553918044,
+      "logloss": 0.5281795315904095,
+      "vs_current": {
+        "diff": -0.00011252562999319734,
+        "lo": -0.000215394186609559,
+        "hi": -2.5718441042545292e-05
+      }
+    },
+    "hitter k=8": {
+      "auc": 0.7826277315935218,
+      "logloss": 0.5284104884758624,
+      "vs_current": {
+        "diff": 0.00011843125545958429,
+        "lo": -1.2354947302321285e-05,
+        "hi": 0.00024349790897490353
+      }
+    }
+  }
+}

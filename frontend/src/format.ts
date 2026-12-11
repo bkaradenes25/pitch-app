@@ -1,9 +1,32 @@
-import type { BatterListItem, Hand, Stuff } from "./types";
+import type { BatterListItem, GridCell, Hand, Stuff } from "./types";
 
 export const pct = (p: number): string => `${(p * 100).toFixed(1)}%`;
 
 /** Like pct, but shows a dash for missing values. */
 export const pp = (x: number | null | undefined): string => (x == null ? "–" : pct(x));
+
+/** What a heatmap colours by: expected runs saved, or the chance of a good outcome. */
+export type Metric = "prob" | "rv";
+
+/** Runs saved per 100 pitches from a per-pitch value, signed: 0.012 -> "+1.2", -0.03 -> "−3.0". */
+export const runs100 = (perPitch: number): string => {
+  const v = Math.round(Math.abs(perPitch) * 1000) / 10;
+  return `${perPitch < 0 && v !== 0 ? "−" : "+"}${v.toFixed(1)}`;
+};
+
+/** Bar length (percent) for a value among its peers: the best is full, the worst keeps a visible stub (runs can be negative). */
+export function barWidth(v: number, values: number[]): number {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return hi > lo ? 12 + (88 * (v - lo)) / (hi - lo) : 100;
+}
+
+/** The value of a heatmap cell under `metric`; falls back to the probability when runs are not available. */
+export const cellValue = (c: Pick<GridCell, "prob" | "rv">, metric: Metric): number =>
+  metric === "rv" && c.rv != null ? c.rv : c.prob;
+
+export const cellLabel = (c: Pick<GridCell, "prob" | "rv">, metric: Metric): string =>
+  metric === "rv" && c.rv != null ? runs100(c.rv) : pct(c.prob);
 
 export const errMsg = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 

@@ -81,6 +81,76 @@ this table: hyperparameters are re-tuned on every `train.py` run, which alone mo
 
 The recommender depends on the smaller pitch-level signal, so its output should be read with modest confidence.
 
+## Design decisions and the evidence for them
+Each choice below was tested, not just argued. Scripts: `backend/benchmarks.py` and `backend/cluster_study.py` (results saved in
+`artifacts/benchmarks.json` and `artifacts/cluster_study.json`). Same features, same chronological split (train on the first 70% of the
+regular season, score on the last 15%). "vs XGBoost" is the difference in log loss with a 95% interval from resampling whole games
+(pitches in a game are not independent); negative means better than XGBoost, and an interval containing 0 means no detectable difference.
+
+### Why a gradient-boosted tree model?
+| Model | Test AUC | Log loss | Brier | Log loss vs XGBoost (95% CI) |
+|---|---|---|---|---|
+| Count only (balls-strikes) | 0.565 | 0.654 | 0.231 | +0.126 [+0.123, +0.128] |
+| Logistic regression | 0.569 | 0.654 | 0.231 | +0.126 [+0.123, +0.128] |
+| Random forest | 0.775 | 0.550 | 0.187 | +0.022 [+0.021, +0.022] |
+| HistGradientBoosting (scikit-learn) | 0.784 | 0.526 | 0.180 | -0.002 [-0.002, -0.002] |
+| **XGBoost (the app's model)** | 0.783 | 0.528 | 0.181 | reference |
+
+- **The signal is non-linear.** Whether a pitch is a strike, a swing-and-miss or weak contact depends on where it crosses a box-shaped
+  zone, and on how that interacts with pitch type and count. A logistic regression on the same inputs is no better than knowing only the
+  count (AUC 0.569 vs 0.565): a straight-line effect of `plate_x` or `plate_z` cannot describe a zone, where the middle is good and
+  both edges are different. A fairer linear baseline would need hand-built features (distance from the zone's center and edges), which is
+  the work trees do on their own.
+- **Boosting beats bagging here.** Gradient boosting is about 0.022 log loss better than a random forest of 200 trees.
+- **XGBoost is not uniquely best.** scikit-learn's HistGradientBoosting is slightly better (0.0019 log loss, a real but tiny difference),
+  even with default settings and no tuning, while XGBoost's settings came from a short random search. The honest reading is that the
+  gradient-boosting family fits this tabular problem, and the choice between those two libraries barely matters. XGBoost is kept because it
+  is widely used and its tuned model is already built, saved and tested.
+- Trees also handle the mixed inputs (categories like pitch type and handedness, numbers like location, missing values) without scaling.
+
+### Why 4 pitcher clusters and 5 hitter clusters? The evidence does not support those exact numbers
+- **Do clusters exist?** Not clearly. Pitcher separation (silhouette) is flat from k=2 to k=10 (0.33 to 0.37, no clear peak), and hitter
+  separation is weak (0.13 to 0.23, best at k=2 and falling after). Pitchers and hitters look more like a continuum than distinct types.
+- **Are they stable?** Refitting on random 80% samples of players, pitcher assignments hold up at k=2 and 3 (agreement 0.93) and less at
+  k=4 (0.84, with wide swings) and k=5 (0.81). Hitter assignments hold up at k=2 (0.97) and k=3 (0.82) but not at k=5 (0.68, wide swings).
+- **Do they help the model?** No. With the batter-versus-pitch-type and pitch-quality features present, removing both cluster features
+  changes log loss by +0.00002 [-0.00017, +0.00020] and AUC by 0.0001, which is no change. Every k from 2 to 8 for either type is within
+  +/-0.0002 of the current model. Two variants (pitcher k=2 and k=8) had intervals just excluding zero, by about 0.0001 to 0.0002, with no
+  consistent trend across k, and with nine comparisons run at once a couple of those are expected by chance.
+- **What the clusters did describe.** Pitchers: fastball-heavy (76% fastballs), breaking-ball-heavy (50% breaking), offspeed-heavy (28%
+  offspeed) and a balanced group. Hitters: contact-oriented (about 18% strikeouts) up to high-strikeout, steep-swing types (30% strikeouts, 13 degree
+  attack angle).
+- **What I take from this.** The numbers 4 and 5 were a reasonable starting point for describing player types, and I should not claim they
+  were derived from the data. Once the model has each batter's results against each pitch category and each pitcher's own velocity, spin
+  and movement, the cluster labels add no predictive information. They are useful descriptions, not useful model inputs. They will be removed
+  from the model, or kept for the player descriptions only, when the model is rebuilt for a run-value target.
+
+## Run-value model (the target the app now ranks by)
+**Why.** "Good outcome" counts a weak ground ball and a swinging strike alike and ignores what each is worth in the count. Teams value
+decisions in runs, so the app predicts what happens and converts it to expected runs saved.
+
+**How.** A multiclass XGBoost predicts eight outcomes (ball, called strike, swinging strike, foul, hit by pitch, and balls in play binned by
+expected wOBA at 0.200 and 0.500). Each outcome is worth the average run value measured in that count and base state, built from training rows
+only, with sparse cells pulled toward broader averages (prior of 100 pitches). Expected runs saved = sum of probability x value. Features are the
+v2 set without the cluster columns. Statcast's `delta_run_exp` is from the batting side in this data, so it is negated (the script checks the sign
+instead of assuming it). Pitchouts, bunt foul tips and a handful of unlabelled balls in play (about 77 of 712,946 pitches) are left out.
+
+**Results** (last 15% of the regular season, 109,347 pitches; positive = good for the pitcher):
+| model | RMSE | corr | slope |
+|---|---|---|---|
+| Roll-up of the outcome model | 0.2217 | 0.194 | 1.03 |
+| Direct regression on run value | 0.2218 | 0.193 | 1.11 |
+| Count + bases average | 0.2260 | 0.013 | 0.72 |
+
+Outcome log loss 1.183 against 1.736 for class frequencies alone. Roll-up vs direct regression: squared-error difference +0.000052 [+0.000008,
++0.000097] in the roll-up's favour; vs the baseline +0.00192 [+0.00181, +0.00205] (intervals resample whole games). Calibration holds in every decile.
+
+**Why roll up instead of regressing run value directly?** They predict about equally well here, but the roll-up also gives the outcome mix (how
+often a pitch gets a swing and miss, a ball, hard contact), so a recommendation can say why, and the run values can be updated without retraining.
+
+**Limits.** One pitch is noisy: the model explains about 3.8% of single-pitch run variance, so use it for averages over many pitches, not to judge one call.
+Run values include luck and context the model does not see (sequencing, the catcher's call, scouting). Recommendations are estimates, not guarantees.
+
 ## How the recommender scores pitches
 - **Score:** for each pitch type in the pitcher's arsenal, the model's *average* success probability over locations
   sampled from where that pitcher actually throws it in this kind of count (ahead / even / behind), falling back to

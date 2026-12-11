@@ -1,0 +1,121 @@
+{
+  "report": {
+    "sign": -1,
+    "rows_in": 712946,
+    "rows_kept": 712869,
+    "rows_without_run_value": 0,
+    "unmodelled_descriptions": {
+      "pitchout": 39,
+      "bunt_foul_tip": 28,
+      "hit_into_play": 9,
+      "swinging_pitchout": 1
+    },
+    "class_share": {
+      "ball": 0.3588,
+      "called_strike": 0.1622,
+      "swinging_strike": 0.1198,
+      "foul": 0.1832,
+      "hbp": 0.003,
+      "bip_weak": 0.0787,
+      "bip_medium": 0.046,
+      "bip_hard": 0.0483
+    }
+  },
+  "outcome_model": {
+    "mlogloss": 1.18279137015976,
+    "mlogloss_class_prior": 1.7363511650144563
+  },
+  "run_value": {
+    "Roll-up (outcome model)": {
+      "rmse": 0.2216933874724811,
+      "corr": 0.19440540051550045,
+      "slope": 1.0318298038589626,
+      "intercept": -0.0010553275400452344
+    },
+    "Direct regression": {
+      "rmse": 0.22181168370318266,
+      "corr": 0.1926028509662456,
+      "slope": 1.1136423378869476,
+      "intercept": -0.0001121229186699663,
+      "mse_vs_rollup": {
+        "diff": 5.246497821710097e-05,
+        "lo": 8.488511249765944e-06,
+        "hi": 9.651143101748799e-05
+      }
+    },
+    "Count + bases average": {
+      "rmse": 0.22598272696084734,
+      "corr": 0.013381080243220983,
+      "slope": 0.7208158081404992,
+      "intercept": -0.0007355048958766363,
+      "mse_vs_rollup": {
+        "diff": 0.0019202348356372329,
+        "lo": 0.0018061376920637255,
+        "hi": 0.0020474026487536665
+      }
+    }
+  },
+  "n_test": 109347,
+  "calibration_rollup": [
+    {
+      "bin": 0,
+      "pred": -0.0867,
+      "actual": -0.0914,
+      "n": 10935
+    },
+    {
+      "bin": 1,
+      "pred": -0.0317,
+      "actual": -0.034,
+      "n": 10935
+    },
+    {
+      "bin": 2,
+      "pred": -0.0199,
+      "actual": -0.0208,
+      "n": 10934
+    },
+    {
+      "bin": 3,
+      "pred": -0.0079,
+      "actual": -0.0088,
+      "n": 10935
+    },
+    {
+      "bin": 4,
+      "pred": 0.0029,
+      "actual": 0.0027,
+      "n": 10935
+    },
+    {
+      "bin": 5,
+      "pred": 0.0113,
+      "actual": 0.012,
+      "n": 10934
+    },
+    {
+      "bin": 6,
+      "pred": 0.0185,
+      "actual": 0.0157,
+      "n": 10935
+    },
+    {
+      "bin": 7,
+      "pred": 0.0252,
+      "actual": 0.026,
+      "n": 10934
+    },
+    {
+      "bin": 8,
+      "pred": 0.0336,
+      "actual": 0.0326,
+      "n": 10935
+    },
+    {
+      "bin": 9,
+      "pred": 0.059,
+      "actual": 0.06,
+      "n": 10935
+    }
+  ]
+}

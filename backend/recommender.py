@@ -1,9 +1,14 @@
 """
 recommender.py -- ranks the pitch types a pitcher throws.
 
-success_prob (the ranking score) = the model's AVERAGE success probability if the pitch is thrown
-to locations sampled from where THIS pitcher really locates it in this kind of count
-(ahead / even / behind). That is command-realistic and avoids the "best cell of a grid" bias.
+success_prob = the model's AVERAGE success probability if the pitch is thrown to locations sampled
+from where THIS pitcher really locates it in this kind of count (ahead / even / behind). That is
+command-realistic and avoids the "best cell of a grid" bias.
+
+exp_runs (when the run-value model from train_rv.py is present) = the same average, but of EXPECTED RUNS SAVED
+per pitch: outcome probabilities x the run value of each outcome in this count and base state. Positive = good for
+the pitcher; multiply by 100 for runs per 100 pitches. When it is present the pitches are ranked by it
+(rank_by="auto"); rank_by="prob" keeps the original ranking, which the backtest uses so old results stay comparable.
 
 The heatmap grid (including out-of-zone cells) answers a different question:
 "how likely is success if the pitch is located at exactly this spot?"
@@ -15,6 +20,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
+import run_value
 from shared import GRID_POINTS, MIN_PITCHER_SAMPLES, QUALITY_RAW, count_bucket, pitch_category
 
 ART = os.environ.get("ARTIFACT_DIR",
@@ -54,13 +60,39 @@ def _load_json(name, default):
 BATTERS = _load_json("batter_profiles.json", {"league": {}, "batters": {}})
 PITCH_Q = _load_json("pitch_profiles.json", {"pitchers": {}, "league": {}})
 NAMES = _load_json("batter_names.json", {})
+PATHS = _load_json("pitch_paths.json", {"pitchers": {}})     # build_paths.py; optional (Tunnel view)
 _QUALITY_KEYS = {name: name[3:] for name in QUALITY_RAW}      # pq_velo -> velo (the JSON key)
+
+
+def _load_rv():
+    """The run-value model (train_rv.py). Optional: without these files everything works on success_prob alone."""
+    names = ("rv_model.pkl", "rv_table.json", "x_columns_rv.json")
+    if not all(os.path.exists(os.path.join(ART, n)) for n in names):
+        return None
+    meta = json.load(open(os.path.join(ART, "rv_table.json")))
+    columns = json.load(open(os.path.join(ART, "x_columns_rv.json")))
+    return {"model": joblib.load(os.path.join(ART, "rv_model.pkl")), "columns": columns,
+            "col": {c: i for i, c in enumerate(columns)}, "table": np.asarray(meta["table"], dtype=float),
+            "present": meta["present_classes"], "classes": meta["classes"]}
+
+
+RV = _load_rv()
 
 
 def list_pitchers():
     return sorted(({"pitcher_id": int(pid), "name": e["name"], "pitches": list(e["pitches"]),
                     "throws": e.get("throws")}
                    for pid, e in ARSENALS.items()), key=lambda p: p["name"])
+
+
+def pitch_paths(pitcher_id):
+    """Average flight path of each pitch type this pitcher throws (empty if build_paths.py was not run).
+    Raises KeyError for a pitcher we know nothing about."""
+    pid = str(pitcher_id)
+    if pid not in ARSENALS and pid not in PATHS["pitchers"]:
+        raise KeyError(pitcher_id)
+    name = (ARSENALS.get(pid) or {}).get("name") or f"Pitcher {pid}"
+    return {"pitcher_id": int(pid), "name": name, "paths": PATHS["pitchers"].get(pid, {})}
 
 
 def batter_name(batter_id):
@@ -126,14 +158,16 @@ def pick_locations(pitcher_id, pitch_type, bucket):
     return None, "grid"
 
 
-def _matrix(state, p_cluster, h_cluster, pitch_types, xs, zs, feats=None):
+def _matrix(state, p_cluster, h_cluster, pitch_types, xs, zs, feats=None, columns=None, col=None):
     """Model input built directly in the training column layout (same as get_dummies + reindex).
-    feats: {column: per-row array} for the batter-vs-pitch and pitch-quality columns (NaN = unknown)."""
+    feats: {column: per-row array} for the batter-vs-pitch and pitch-quality columns (NaN = unknown).
+    columns/col: another model's layout (the run-value model has no cluster columns, so those are simply skipped)."""
+    columns, col = (X_COLUMNS, _COL) if columns is None else (columns, col)
     xs, zs, pts = np.asarray(xs, float), np.asarray(zs, float), np.asarray(pitch_types)
-    M = np.zeros((len(xs), len(X_COLUMNS)))
+    M = np.zeros((len(xs), len(columns)))
 
     def put(name, value):
-        i = _COL.get(name)
+        i = col.get(name)
         if i is not None:
             M[:, i] = value
 
@@ -148,14 +182,29 @@ def _matrix(state, p_cluster, h_cluster, pitch_types, xs, zs, feats=None):
     put(f"stand_{state['stand']}", 1.0)
     put(f"p_throws_{state['p_throws']}", 1.0)
     for pt in set(pts.tolist()):
-        i = _COL.get(f"pitch_type_{pt}")
+        i = col.get(f"pitch_type_{pt}")
         if i is not None:
             M[pts == pt, i] = 1.0
-    return pd.DataFrame(M, columns=X_COLUMNS)
+    return pd.DataFrame(M, columns=columns)
 
 
-def recommend(pitcher_id, state, batter_id=None, top_n=5, detail=True):
-    """detail=False skips the heatmap grid (used by the backtest for speed)."""
+def _rv_predict(state, p_cluster, h_cluster, pts, xs, zs, feats):
+    """(outcome probabilities, expected runs saved) for each row, in the situation `state`."""
+    X = _matrix(state, p_cluster, h_cluster, pts, xs, zs, feats, columns=RV["columns"], col=RV["col"])
+    proba = run_value.expand_proba(RV["model"].predict_proba(X), RV["present"])
+    values = RV["table"][:, int(state["balls"]), int(state["strikes"]), int(state["on_base"])]
+    return proba, proba @ values
+
+
+def recommend(pitcher_id, state, batter_id=None, top_n=5, detail=True, rank_by="auto"):
+    """detail=False skips the heatmap grid (used by the backtest for speed).
+    rank_by: "auto" = expected runs saved when the run-value model is installed, else success probability;
+    "prob" = success probability (the original ranking); "rv" = expected runs saved (error if not installed)."""
+    if rank_by not in ("auto", "prob", "rv"):
+        raise ValueError(f"rank_by must be auto, prob or rv, not {rank_by!r}")
+    if rank_by == "rv" and RV is None:
+        raise ValueError("rank_by='rv' needs the run-value model: run train_rv.py")
+    use_rv = RV is not None and rank_by != "prob"
     missing = [k for k in REQUIRED_STATE if k not in state]
     if missing:   # never silently zero-fill a missing feature
         raise ValueError(f"state is missing required fields: {missing}")
@@ -188,6 +237,8 @@ def recommend(pitcher_id, state, batter_id=None, top_n=5, detail=True):
             feats[name] += [float("nan") if v is None else v] * n_rows
 
     probs = MODEL.predict_proba(_matrix(state, p_cluster, h_cluster, pts, xs, zs, feats))[:, 1]
+    if use_rv:
+        rv_proba, rv_exp = _rv_predict(state, p_cluster, h_cluster, pts, xs, zs, feats)
     pts, xs, zs, kind = np.array(pts), np.array(xs), np.array(zs), np.array(kind)
 
     results = []
@@ -201,17 +252,26 @@ def recommend(pitcher_id, state, batter_id=None, top_n=5, detail=True):
                  # Statcast pfx_* are in feet; show inches
                  "ivb_in": None if q["pq_pfx_z"] is None else round(q["pq_pfx_z"] * 12, 1),
                  "hb_in": None if q["pq_pfx_x"] is None else round(q["pq_pfx_x"] * 12, 1)}}
+        if use_rv:
+            r["exp_runs"] = round(float(rv_exp[m & (kind == 0)].mean()), 5)
+            mix = rv_proba[m & (kind == 0)].mean(axis=0)
+            r["outcome_mix"] = {c: round(float(v), 4) for c, v in zip(RV["classes"], mix)}
         if detail:
             g = m & (kind == 1)
             gp, gx, gz = probs[g], xs[g], zs[g]
-            j = int(gp.argmax())
+            j = int((rv_exp[g] if use_rv else gp).argmax())     # best cell by the ranking metric
             r["best_location"] = {"plate_x": float(gx[j]), "plate_z": float(gz[j])}
             r["best_cell_prob"] = round(float(gp[j]), 4)
             r["grid"] = [{"plate_x": float(x), "plate_z": float(z), "prob": round(float(p), 4)}
                          for x, z, p in zip(gx, gz, gp)]
+            if use_rv:
+                r["best_cell_runs"] = round(float(rv_exp[g][j]), 5)
+                for cell, v in zip(r["grid"], rv_exp[g]):
+                    cell["rv"] = round(float(v), 5)
         results.append(r)
-    results.sort(key=lambda r: -r["success_prob"])
-    return {"pitcher_id": pitcher_id, "pitcher_name": pitcher_name(pitcher_id),
+    metric = "rv" if use_rv else "prob"
+    results.sort(key=lambda r: -(r["exp_runs"] if use_rv else r["success_prob"]))
+    return {"metric": metric, "pitcher_id": pitcher_id, "pitcher_name": pitcher_name(pitcher_id),
             "used_default_arsenal": entry is None, "pitcher_cluster": p_cluster,
             "hitter_cluster": h_cluster, "count_bucket": bucket, "batter": batter_info(batter_id),
             "recommendations": results[:top_n]}

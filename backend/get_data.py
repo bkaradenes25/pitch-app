@@ -31,6 +31,7 @@ KEEP = [
     "bat_speed", "swing_length", "attack_angle", "attack_direction",  # bat tracking (if present)
     "release_speed", "release_spin_rate", "pfx_x", "pfx_z", "release_extension",  # pitch quality
     "vx0", "vy0", "vz0", "ax", "ay", "az",   # flight path (optional: only the 3D pitch view uses them)
+    "delta_run_exp", "delta_pitcher_run_exp",  # run-value change of the pitch (optional: for the run-value work; `--refresh` to add)
 ]
 REQUIRED_NEW = ["release_speed", "release_spin_rate", "pfx_x", "pfx_z", "release_extension"]
 

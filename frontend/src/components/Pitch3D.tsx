@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { pct } from "../format";
+import { cellLabel, cellValue, type Metric } from "../format";
 import {
-  buildField, buildHeatmap, buildPitches, buildTarget, CAMERA_PRESETS, disposeTree, pointAlong,
+  buildField, buildHeatmap, buildPitches, buildTarget, buildTunnelMarker, CAMERA_PRESETS, disposeTree, pointAlong,
   type CameraPreset, type CellInfo, type Flight,
 } from "../scene3d";
 import type { PitchRec, PlotPitch } from "../types";
@@ -12,8 +12,11 @@ const NO_PITCHES: PlotPitch[] = []; // a stable default, so the effect below doe
 const SLOW_MOTION = 0.15; // real time -> shown time, so a 0.4 s pitch takes about 2.7 s
 
 interface Props {
-  rec: PitchRec;
+  rec?: PitchRec; // without one there is no heatmap or target: just the pitches (the Tunnel view)
   pitches?: PlotPitch[];
+  playAll?: boolean; // Play flight flies every pitch together instead of only the last one
+  marker?: number; // draw a faint wall across the flight path at this depth (feet from the plate's back tip)
+  metric?: Metric; // what the bars show: runs saved, or success probability (default)
 }
 
 interface Rig {
@@ -25,6 +28,7 @@ interface Rig {
   flights: Flight[];
   tween: { fromPos: THREE.Vector3; toPos: THREE.Vector3; fromTarget: THREE.Vector3; toTarget: THREE.Vector3; start: number } | null;
   play: { start: number } | null;
+  playAll: boolean;
   heat: THREE.Object3D[];
   raycaster: THREE.Raycaster;
 }
@@ -32,7 +36,7 @@ interface Rig {
 const reducedMotion = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
+export default function Pitch3D({ rec, pitches = NO_PITCHES, playAll = false, marker, metric = "prob" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const rig = useRef<Rig | null>(null);
   const [failed, setFailed] = useState(false);
@@ -74,7 +78,7 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
     controls.update();
 
     const r: Rig = {
-      renderer, scene, camera, controls, dynamic, flights: [], tween: null, play: null, heat: [],
+      renderer, scene, camera, controls, dynamic, flights: [], tween: null, play: null, playAll: false, heat: [],
       raycaster: new THREE.Raycaster(),
     };
     rig.current = r;
@@ -104,10 +108,14 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
         if (k >= 1) r.tween = null;
       }
       if (r.play && r.flights.length) {
-        const last = r.flights[r.flights.length - 1];
-        const progress = ((now - r.play.start) / 1000) * SLOW_MOTION / last.duration;
-        last.ball.position.copy(pointAlong(last.path, progress));
-        if (progress >= 1) r.play = null;
+        const flying = r.playAll ? r.flights : r.flights.slice(-1);
+        let done = true;
+        for (const f of flying) {
+          const progress = (((now - r.play.start) / 1000) * SLOW_MOTION) / f.duration;
+          f.ball.position.copy(pointAlong(f.path, progress));
+          if (progress < 1) done = false;
+        }
+        if (done) r.play = null;
       }
       controls.update();
       renderer.render(scene, camera);
@@ -134,16 +142,24 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
       r.dynamic.remove(child);
       disposeTree(child);
     }
-    const heat = buildHeatmap(rec.grid);
-    r.dynamic.add(heat);
-    r.heat = heat.children.filter((c: THREE.Object3D) => (c.userData as CellInfo).prob !== undefined);
-    r.dynamic.add(buildTarget(rec.best_location.plate_x, rec.best_location.plate_z));
+    r.heat = [];
+    if (rec) {
+      const heat = buildHeatmap(rec.grid, metric);
+      r.dynamic.add(heat);
+      r.heat = heat.children.filter((c: THREE.Object3D) => (c.userData as CellInfo).prob !== undefined);
+      const top = rec.grid.length
+        ? rec.grid.reduce((a, c) => (cellValue(c, metric) > cellValue(a, metric) ? c : a))
+        : rec.best_location;
+      r.dynamic.add(buildTarget(top.plate_x, top.plate_z));
+    }
+    if (marker !== undefined) r.dynamic.add(buildTunnelMarker(marker));
     const { group, flights } = buildPitches(pitches);
     r.dynamic.add(group);
     r.flights = flights;
     r.play = null;
+    r.playAll = playAll;
     setHasFlight(flights.length > 0);
-  }, [rec, pitches]);
+  }, [rec, pitches, playAll, marker, metric]);
 
   const choose = (name: CameraPreset) => {
     setPreset(name);
@@ -166,12 +182,12 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
   const playFlight = () => {
     const r = rig.current;
     if (!r || !r.flights.length) return;
-    const last = r.flights[r.flights.length - 1];
+    const flying = playAll ? r.flights : r.flights.slice(-1);
     if (reducedMotion()) {
-      last.ball.position.copy(last.path[last.path.length - 1]);
+      for (const f of flying) f.ball.position.copy(f.path[f.path.length - 1]);
       return;
     }
-    last.ball.position.copy(last.path[0]);
+    for (const f of flying) f.ball.position.copy(f.path[0]);
     r.play = { start: performance.now() };
   };
 
@@ -190,7 +206,7 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
     setTip({
       x: e.clientX - box.left + 12,
       y: e.clientY - box.top + 12,
-      text: `${pct(c.prob)}${c.best ? " (best spot)" : ""}`,
+      text: `${cellLabel(c, metric)}${c.best ? " (best spot)" : ""}`,
     });
   };
 
@@ -216,13 +232,13 @@ export default function Pitch3D({ rec, pitches = NO_PITCHES }: Props) {
           </div>
         )}
       </div>
-      {!hasFlight && (
+      {!hasFlight && rec && (
         <p className="muted">
           Play flight needs a real pitch with tracking data: pick a Replay step or a Live game. The Sandbox has no real pitch, and
           Replay needs the backend restarted after <code>python get_data.py --refresh</code>.
         </p>
       )}
-      <p className="muted">Drag to orbit, scroll to zoom. Bar height and colour = success if located there.</p>
+      <p className="muted">Drag to orbit, scroll to zoom. {rec ? "Bar height and colour = success if located there." : "The faint wall marks the decision point."}</p>
     </div>
   );
 }
