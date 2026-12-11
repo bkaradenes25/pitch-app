@@ -14,6 +14,13 @@ export const runs100 = (perPitch: number): string => {
   return `${perPitch < 0 && v !== 0 ? "−" : "+"}${v.toFixed(1)}`;
 };
 
+/** Bar length (percent) for a value among its peers: the best is full, the worst keeps a visible stub (runs can be negative). */
+export function barWidth(v: number, values: number[]): number {
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  return hi > lo ? 12 + (88 * (v - lo)) / (hi - lo) : 100;
+}
+
 /** The value of a heatmap cell under `metric`; falls back to the probability when runs are not available. */
 export const cellValue = (c: Pick<GridCell, "prob" | "rv">, metric: Metric): number =>
   metric === "rv" && c.rv != null ? c.rv : c.prob;

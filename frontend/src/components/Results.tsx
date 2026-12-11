@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { pct, runs100, stuffLine, type Metric } from "../format";
+import { barWidth, pct, runs100, stuffLine, type Metric } from "../format";
 import type { PitchRec, PlotPitch, Recommendation } from "../types";
 import { BatterCard } from "./BatterCard";
 import { StrikeZone } from "./StrikeZone";
@@ -13,13 +13,6 @@ interface BarsProps {
   recs: PitchRec[];
   current: string;
   onSelect: (pitchType: string) => void;
-}
-
-/** Bar length for a value among its peers: the best is full, the worst keeps a visible stub (runs can be negative). */
-export function barWidth(v: number, values: number[]): number {
-  const lo = Math.min(...values);
-  const hi = Math.max(...values);
-  return hi > lo ? 12 + (88 * (v - lo)) / (hi - lo) : 100;
 }
 
 function Bars({ recs, current, onSelect }: BarsProps) {

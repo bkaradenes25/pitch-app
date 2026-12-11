@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { barWidth, Results, type ResultsData } from "./Results";
+import { barWidth } from "../format";
+import { Results, type ResultsData } from "./Results";
 
 vi.mock("./Pitch3D", () => ({ default: () => <div>pitch3d-mock</div> }));
 

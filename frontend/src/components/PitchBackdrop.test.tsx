@@ -14,7 +14,7 @@ describe("PitchBackdrop", () => {
 
   it("draws one frozen frame and starts no animation when reduced motion is requested", () => {
     const calls: string[] = [];
-    const ctx = new Proxy({}, { get: (_t, k) => (typeof k === "string" && k !== "then" ? (..._a: unknown[]) => void calls.push(k) : undefined), set: () => true });
+    const ctx = new Proxy({}, { get: (_t, k) => (typeof k === "string" && k !== "then" ? () => void calls.push(k) : undefined), set: () => true });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as never);
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     const raf = vi.spyOn(window, "requestAnimationFrame");
