@@ -16,6 +16,7 @@ export interface GridCell {
   plate_x: number;
   plate_z: number;
   prob: number;
+  rv?: number; // expected runs saved per pitch if located here (only when the run-value model is installed)
 }
 
 /** What this pitcher's version of the pitch looks like (averages), shown next to the heatmap. */
@@ -37,6 +38,11 @@ export interface PitchRec {
   best_location: { plate_x: number; plate_z: number };
   best_cell_prob: number;
   grid: GridCell[];
+  /** Expected runs saved per pitch (positive = good for the pitcher); x100 for "runs per 100 pitches". Optional. */
+  exp_runs?: number;
+  /** Chance of each outcome (ball, called_strike, swinging_strike, foul, hbp, bip_weak, bip_medium, bip_hard). */
+  outcome_mix?: Record<string, number>;
+  best_cell_runs?: number;
 }
 
 /** One batter's results against a pitch category (shrunk toward the league average). */
@@ -63,6 +69,7 @@ export interface BatterListItem {
 }
 
 export interface Recommendation {
+  metric?: "rv" | "prob"; // what the list is ranked by: expected runs saved, or success probability
   batter?: BatterInfo | null;
   pitcher_id: number;
   pitcher_name: string;
@@ -162,4 +169,46 @@ export interface ReplayStep extends Recommendation {
 
 export interface RunCreated {
   run_id: number;
+}
+
+/** A pitcher's average flight for one pitch type (from build_paths.py). */
+export interface PitchPath {
+  n: number;
+  traj: Trajectory;
+}
+
+export interface PitcherPaths {
+  pitcher_id: number;
+  name: string;
+  paths: Record<string, PitchPath>; // empty if build_paths.py has not been run
+}
+
+/** "Feel" (see backend/feel.py): how a pitcher's game compares with his own normal. */
+export interface FeelComponents {
+  velo: number | null;
+  spin: number | null;
+  shape: number | null;
+  release: number | null;
+}
+
+export interface FeelPoint {
+  index: number; // row of the pitch within the game
+  n: number; // his pitch count so far in this game
+  pitch_type: string;
+  inning: number | null;
+  score: number | null; // last 15 pitches, 50 = his normal
+  game_score: number | null; // the whole game so far
+  recent: FeelComponents; // the four parts of the recent score
+}
+
+export interface FeelPitcher {
+  pitcher_id: number;
+  name: string;
+  points: FeelPoint[];
+}
+
+export interface FeelGame {
+  has_baselines: boolean;
+  window: number;
+  pitchers: FeelPitcher[];
 }

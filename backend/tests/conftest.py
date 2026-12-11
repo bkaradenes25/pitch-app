@@ -73,7 +73,55 @@ def artifacts_dir(tmp_path_factory):
     json.dump({"pitchers": {"1": {"FF": {"ahead": loc(30, 0, 2.5), "all": loc(60, 0, 2.5)},
                                   "SL": {"all": loc(40, 0.3, 1.8)}}},
                "league": {"FF": {"all": loc(100, 0, 2.5)}}}, open(d / "locations.json", "w"))
+    traj = lambda vy0, az, px: {"x0": -1.8, "y0": 50.0, "z0": 5.9, "vx0": px, "vy0": vy0, "vz0": -4.0,
+                                "ax": -8.0, "ay": 25.0, "az": az}
+    json.dump({"pitchers": {"1": {"FF": {"n": 100, "traj": traj(-136.0, -15.0, 5.0)},
+                                  "SL": {"n": 80, "traj": traj(-125.0, -28.0, 6.5)}}}},
+              open(d / "pitch_paths.json", "w"))
     return d
+
+
+@pytest.fixture(scope="session")
+def rv_artifacts_dir(artifacts_dir, tmp_path_factory):
+    """The same artifacts plus a tiny run-value model. Hit-by-pitch (class 4) is absent from its training data,
+    like a real season could be, so the compact/expand path is exercised too."""
+    import shutil
+    import run_value as rv
+    d = tmp_path_factory.mktemp("artifacts_rv")
+    for f in artifacts_dir.iterdir():
+        shutil.copy(f, d / f.name)
+    rng = np.random.default_rng(1)
+    cols = [c for c in json.load(open(d / "x_columns.json")) if c not in ("cluster", "hitter_cluster")]
+    n = 900
+    X = pd.DataFrame(rng.normal(size=(n, len(cols))), columns=cols)
+    present = [0, 1, 2, 3, 5, 6, 7]
+    y = rng.choice(present, n)
+    clf = HistGradientBoostingClassifier(max_iter=10, random_state=0).fit(X, rv.compact_labels(y, present))
+    table = rng.normal(0, 0.05, size=(len(rv.CLASSES), 4, 3, 2))
+    table[1] += 0.1                                   # a called strike is worth more to the pitcher than a ball
+    table[0] -= 0.1
+    joblib.dump(clf, d / "rv_model.pkl")
+    json.dump({"classes": rv.CLASSES, "present_classes": present, "table": table.tolist(), "sign": -1,
+               "bip_bins": rv.BIP_BINS, "prior_pitches": rv.PRIOR_PITCHES, "features": []},
+              open(d / "rv_table.json", "w"))
+    json.dump(cols, open(d / "x_columns_rv.json", "w"))
+    return d
+
+
+@pytest.fixture()
+def modules_rv(rv_artifacts_dir, tmp_path, monkeypatch):
+    return _load_modules(rv_artifacts_dir, tmp_path, monkeypatch)
+
+
+def _load_modules(artifacts_dir, tmp_path, monkeypatch):
+    monkeypatch.setenv("ARTIFACT_DIR", str(artifacts_dir))
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+    monkeypatch.chdir(tmp_path)
+    import db, recommender, replay
+    for m in (db, recommender, replay):
+        importlib.reload(m)
+    db.init_db()
+    return types.SimpleNamespace(db=db, recommender=recommender, replay=replay)
 
 
 @pytest.fixture()

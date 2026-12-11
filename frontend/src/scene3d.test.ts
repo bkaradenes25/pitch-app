@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
-  barDepth, buildField, buildHeatmap, buildPitches, buildTarget, buildZoneFrame, pointAlong, probColor, toWorld, ZONE,
+  barDepth, buildField, buildHeatmap, buildPitches, buildTarget, buildTunnelMarker, buildZoneFrame, pointAlong, probColor, toWorld, ZONE,
   type CellInfo,
 } from "./scene3d";
 import { PLATE_Y, plateCrossing } from "./trajectory";
@@ -39,6 +39,20 @@ describe("heatmap", () => {
       expect(m.position.z - d / 2).toBeCloseTo(-PLATE_Y, 9);
     }
   });
+  it("colours and outlines by runs saved when asked, not by probability", () => {
+    // probability rises with x; run value is highest at the LEFT-most column, so the two disagree on purpose
+    const g = grid.map((c) => ({ ...c, rv: 0.05 - 0.04 * (c.plate_x + 0.6) - 0.001 * c.plate_z })); // one clear winner
+    const best = (m: "prob" | "rv") => {
+      const cs = buildHeatmap(g, m).children.filter((c: THREE.Object3D) => (c.userData as CellInfo).prob !== undefined);
+      return cs.filter((c: THREE.Object3D) => (c.userData as CellInfo).best).map((c: THREE.Object3D) => (c.userData as CellInfo).plate_x);
+    };
+    expect(best("prob")).toEqual([0.6]);
+    expect(best("rv")).toEqual([-0.6]);
+  });
+  it("falls back to probability when cells have no run values", () => {
+    const cs = buildHeatmap(grid, "rv").children.filter((c: THREE.Object3D) => (c.userData as CellInfo).prob !== undefined);
+    expect(cs.filter((c: THREE.Object3D) => (c.userData as CellInfo).best)).toHaveLength(1);
+  });
   it("copes with an empty grid and with all-equal probabilities", () => {
     expect(buildHeatmap([]).children).toHaveLength(0);
     expect(buildHeatmap(grid.map((c) => ({ ...c, prob: 0.4 }))).children.length).toBeGreaterThan(0);
@@ -69,6 +83,11 @@ describe("field", () => {
     expect(box.max.y - box.min.y).toBeLessThan(0.05);
     expect(box.min.z).toBeCloseTo(-PLATE_Y, 6); // front edge
     expect(box.max.z).toBeCloseTo(0, 6); // back tip
+  });
+  it("puts the tunnel marker across the flight path at the given depth", () => {
+    const m = buildTunnelMarker(25.2);
+    expect(m.position.z).toBeCloseTo(-25.2);
+    expect(m.position.x).toBe(0);
   });
   it("places the target at the recommended location", () => {
     const t = buildTarget(0.2, 2.6);

@@ -60,6 +60,15 @@ def game_pitches(game_pk):
     return df[df["game_pk"] == game_pk].reset_index(drop=True)
 
 
+def game_feel(game_pk):
+    """Pitch-by-pitch feel of every pitcher in a held-out game (see feel.py). IndexError if the game is unknown."""
+    import feel
+    df = game_pitches(game_pk)
+    if df.empty:
+        raise IndexError(game_pk)
+    return feel.series_for_game(df, feel.BASELINES)
+
+
 def _last(name):
     return str(name).split(",")[0]
 
@@ -104,11 +113,11 @@ def evaluate(row, rec):
     }
 
 
-def score_row(row, detail=False):
+def score_row(row, detail=False, rank_by="auto"):
     """row: dict for one held-out pitch -> (recommendation, event dict)."""
     import recommender
     rec = recommender.recommend(int(row["pitcher"]), state_of(row), int(row["batter"]),
-                                top_n=20, detail=detail)
+                                top_n=20, detail=detail, rank_by=rank_by)
     s = state_of(row)
     ev = {**evaluate(row, rec),
           "game_pk": row["game_pk"], "at_bat_number": row["at_bat_number"],

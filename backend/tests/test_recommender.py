@@ -214,3 +214,82 @@ def test_an_older_model_without_profile_files_still_works(modules, state, monkey
     assert len(out["recommendations"]) == 3
     assert all(r["stuff"] is None and 0 <= r["success_prob"] <= 1 for r in out["recommendations"])
     assert out["batter"]["known"] is False and rc.list_batters() == []
+
+
+def test_pitch_paths_returns_each_pitch_type_with_its_flight(modules):
+    out = modules.recommender.pitch_paths(1)
+    assert out["name"] == "Pitcher, Test" and set(out["paths"]) == {"FF", "SL"}
+    assert out["paths"]["FF"]["n"] == 100 and set(out["paths"]["FF"]["traj"]) == set(
+        ("x0", "y0", "z0", "vx0", "vy0", "vz0", "ax", "ay", "az"))
+
+
+def test_pitch_paths_is_empty_for_a_known_pitcher_without_paths_and_raises_for_an_unknown_one(modules):
+    assert modules.recommender.pitch_paths(2)["paths"] == {}
+    with pytest.raises(KeyError):
+        modules.recommender.pitch_paths(999)
+
+
+# ---- run-value ranking (needs rv_* artifacts; the plain fixtures have none) ----------------------------------
+
+def test_without_the_run_value_model_nothing_changes(modules, state):
+    out = modules.recommender.recommend(1, state, batter_id=7)
+    assert out["metric"] == "prob"
+    assert all("exp_runs" not in r and "outcome_mix" not in r for r in out["recommendations"])
+    assert all("rv" not in c for r in out["recommendations"] for c in r["grid"])
+    with pytest.raises(ValueError, match="train_rv"):
+        modules.recommender.recommend(1, state, rank_by="rv")
+
+
+def test_run_value_ranks_pitches_and_fills_every_field(modules_rv, state):
+    rc = modules_rv.recommender
+    out = rc.recommend(1, state, batter_id=7, top_n=10)
+    assert out["metric"] == "rv"
+    recs = out["recommendations"]
+    runs = [r["exp_runs"] for r in recs]
+    assert runs == sorted(runs, reverse=True) and len(recs) == 3
+    for r in recs:
+        assert sum(r["outcome_mix"].values()) == pytest.approx(1.0, abs=2e-3)
+        assert r["outcome_mix"]["hbp"] == 0.0                       # a class the model never saw
+        assert all("rv" in c for c in r["grid"]) and len(r["grid"]) == 25
+        best = max(r["grid"], key=lambda c: c["rv"])
+        assert (r["best_location"]["plate_x"], r["best_location"]["plate_z"]) == (best["plate_x"], best["plate_z"])
+        assert r["best_cell_runs"] == pytest.approx(best["rv"], abs=1e-4)
+        assert r["best_cell_prob"] == pytest.approx(
+            next(c["prob"] for c in r["grid"] if (c["plate_x"], c["plate_z"]) == (best["plate_x"], best["plate_z"])), abs=1e-4)
+
+
+def test_rv_is_the_outcome_mix_times_that_situations_run_values(modules_rv, state):
+    """exp_runs must equal sum(probability x table value) for THIS count and base state, so the number the UI
+    shows really is 'runs saved', not just a score."""
+    rc = modules_rv.recommender
+    r = rc.recommend(1, state, top_n=1, detail=False)["recommendations"][0]
+    vals = rc.RV["table"][:, state["balls"], state["strikes"], state["on_base"]]
+    expected = sum(r["outcome_mix"][c] * v for c, v in zip(rc.RV["classes"], vals))
+    assert r["exp_runs"] == pytest.approx(expected, abs=2e-3)
+
+
+def test_rank_by_prob_keeps_the_original_ranking(modules_rv, state):
+    rc = modules_rv.recommender
+    out = rc.recommend(1, state, top_n=10, rank_by="prob")
+    assert out["metric"] == "prob"
+    probs = [r["success_prob"] for r in out["recommendations"]]
+    assert probs == sorted(probs, reverse=True)
+    assert all("exp_runs" not in r for r in out["recommendations"])
+    with pytest.raises(ValueError, match="rank_by"):
+        rc.recommend(1, state, rank_by="nonsense")
+
+
+def test_the_situation_changes_the_run_values(modules_rv, state):
+    rc = modules_rv.recommender
+    a = rc.recommend(1, state, top_n=1, detail=False)["recommendations"][0]["exp_runs"]
+    b = rc.recommend(1, {**state, "balls": 3, "strikes": 0}, top_n=1, detail=False)["recommendations"][0]["exp_runs"]
+    assert a != b
+
+
+def test_replay_step_and_backtest_scoring_accept_rank_by(modules_rv, state):
+    rc, rp = modules_rv.recommender, modules_rv.replay
+    row = {"pitcher": 1, "batter": 7, "pitch_type": "FF", "success": 1, "game_pk": 1, "at_bat_number": 1,
+           "pitch_number": 1, "game_date": "2025-09-01", "player_name": "Pitcher, Test",
+           "stand": "L", "p_throws": "R", "on_base": 1, "balls": 1, "strikes": 2, "outs_when_up": 1, "inning": 4}
+    assert rp.score_row(row)[0]["metric"] == "rv"
+    assert rp.score_row(row, rank_by="prob")[0]["metric"] == "prob"

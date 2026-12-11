@@ -57,6 +57,8 @@ CLUSTER_FEATURES = ["cluster", "hitter_cluster"]
 FEATURES = BASE_FEATURES + CLUSTER_FEATURES + BATTER_FEATURES + QUALITY_FEATURES
 COUNT_COLS = ["swings", "whiffs", "bip", "xw_sum"]
 N_FOLDS = 5
+PITCHER_K = 4   # clusters of pitchers by pitch mix
+HITTER_K = 5    # clusters of hitters by profile (cluster_study.py tests whether these numbers are justified)
 
 
 def load_pitches() -> pd.DataFrame:
@@ -84,13 +86,18 @@ def prepare(df: pd.DataFrame, game_types=("R",)) -> pd.DataFrame:
                           ).reset_index(drop=True)
 
 
-def cluster_pitchers(train_df, k=4):
+def pitcher_mix(train_df):
+    """Each pitcher's share of fastballs / breaking balls / offspeed / other (pitchers with enough pitches)."""
     counts = train_df.groupby("pitcher").size()
     keep = counts[counts >= MIN_PITCHER_PITCHES].index
     d = train_df[train_df["pitcher"].isin(keep)]
     mix = (d.groupby(["pitcher", "pitch_cat"]).size().unstack(fill_value=0)
            .reindex(columns=PITCH_CATS, fill_value=0))
-    mix = mix.div(mix.sum(axis=1), axis=0)
+    return mix.div(mix.sum(axis=1), axis=0)
+
+
+def cluster_pitchers(train_df, k=PITCHER_K):
+    mix = pitcher_mix(train_df)
     km = KMeans(n_clusters=k, random_state=42, n_init=10).fit(mix.values)
     return km, {int(p): int(c) for p, c in zip(mix.index, km.labels_)}
 
@@ -118,11 +125,16 @@ def hitter_profile(d: pd.DataFrame) -> pd.DataFrame:
     return prof[prof["pa"] >= MIN_PA]
 
 
-def cluster_hitters(train_df, k=5):
+def hitter_matrix(train_df):
+    """(profiles, feature names, feature matrix) the hitter clusters are fitted on."""
     prof = hitter_profile(train_df)
     feats = HITTER_BASE + [c for c in HITTER_OPTIONAL if c in prof.columns]
     prof = prof.dropna(subset=HITTER_BASE)
-    X = prof[feats].fillna(prof[feats].median())
+    return prof, feats, prof[feats].fillna(prof[feats].median())
+
+
+def cluster_hitters(train_df, k=HITTER_K):
+    prof, feats, X = hitter_matrix(train_df)
     scaler = StandardScaler()
     km = KMeans(n_clusters=k, random_state=42, n_init=10).fit(scaler.fit_transform(X))
     return scaler, km, feats, {int(b): int(c) for b, c in zip(prof.index, km.labels_)}
@@ -263,6 +275,14 @@ def pitch_profiles_json(train_df, own, lg):
     return {"pitchers": pitchers, "league": league}
 
 
+def chrono_split(df):
+    """70/15/15 by game date: (train mask, validation mask, test mask, validation start, test start)."""
+    dates = np.sort(df["game_date"].unique())
+    t1, t2 = dates[int(len(dates) * 0.70)], dates[int(len(dates) * 0.85)]
+    return (df["game_date"] < t1, (df["game_date"] >= t1) & (df["game_date"] < t2),
+            df["game_date"] >= t2, t1, t2)
+
+
 def score(model, X, y):
     p = model.predict_proba(X)[:, 1]
     return {"auc": float(roc_auc_score(y, p)), "logloss": float(log_loss(y, p)),
@@ -275,11 +295,7 @@ def main():
     print(f"{len(df):,} regular-season pitches, {df['pitcher'].nunique()} pitchers, "
           f"{df['batter'].nunique()} batters")
 
-    dates = np.sort(df["game_date"].unique())
-    t1, t2 = dates[int(len(dates) * 0.70)], dates[int(len(dates) * 0.85)]
-    train_m = df["game_date"] < t1
-    val_m = (df["game_date"] >= t1) & (df["game_date"] < t2)
-    test_m = df["game_date"] >= t2
+    train_m, val_m, test_m, t1, t2 = chrono_split(df)
 
     df, ctx = add_features(df, train_m)
     pitcher_map, hitter_map = ctx["pitcher_map"], ctx["hitter_map"]

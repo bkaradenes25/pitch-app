@@ -1,4 +1,4 @@
-import { pct } from "../format";
+import { cellLabel, cellValue, type Metric } from "../format";
 import type { PitchRec, PlotPitch } from "../types";
 
 interface Plotted {
@@ -9,6 +9,7 @@ interface Plotted {
 interface Props {
   rec: PitchRec;
   pitches?: PlotPitch[];
+  metric?: Metric; // what the cells show and are coloured by (runs saved, or success probability)
 }
 
 const W = 300;
@@ -19,10 +20,10 @@ const CELL_W = (0.7 / 3.8) * W;
 const CELL_H = (0.7 / 4.0) * H;
 
 /** Heatmap: each cell is the model's success probability if the pitch is located there. */
-export function StrikeZone({ rec, pitches = [] }: Props) {
-  const probs = rec.grid.map((g) => g.prob);
-  const lo = Math.min(...probs);
-  const hi = Math.max(...probs);
+export function StrikeZone({ rec, pitches = [], metric = "prob" }: Props) {
+  const values = rec.grid.map((g) => cellValue(g, metric));
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
   const plotted = pitches.filter((p): p is Plotted => p.plate_x != null && p.plate_z != null);
 
   return (
@@ -35,8 +36,9 @@ export function StrikeZone({ rec, pitches = [] }: Props) {
         height={sz(1.5) - sz(3.5)}
       />
       {rec.grid.map((g, i) => {
-        const t = hi === lo ? 0.5 : (g.prob - lo) / (hi - lo);
-        const best = g.plate_x === rec.best_location.plate_x && g.plate_z === rec.best_location.plate_z;
+        const v = cellValue(g, metric);
+        const t = hi === lo ? 0.5 : (v - lo) / (hi - lo);
+        const best = v === hi;
         return (
           <g key={i}>
             <rect
@@ -49,7 +51,7 @@ export function StrikeZone({ rec, pitches = [] }: Props) {
               className={best ? "best" : ""}
             />
             <text x={sx(g.plate_x)} y={sz(g.plate_z) + 4} textAnchor="middle" className="cell-text">
-              {pct(g.prob)}
+              {cellLabel(g, metric)}
             </text>
           </g>
         );
