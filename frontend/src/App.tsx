@@ -4,8 +4,9 @@ import { applyTheme, readTheme, type Theme } from "./theme";
 import { Live } from "./views/Live";
 import { Replay } from "./views/Replay";
 import { Sandbox } from "./views/Sandbox";
+import { Tunnel } from "./views/Tunnel";
 
-type Tab = "live" | "sandbox" | "replay";
+type Tab = "live" | "sandbox" | "replay" | "tunnel";
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("sandbox");
@@ -25,6 +26,9 @@ export default function App() {
           <button className={tabClass("sandbox")} onClick={() => setTab("sandbox")}>
             Sandbox
           </button>
+          <button className={tabClass("tunnel")} onClick={() => setTab("tunnel")}>
+            Tunneling
+          </button>
           <button className={tabClass("replay")} onClick={() => setTab("replay")}>
             Replay &amp; Scoreboard
           </button>
@@ -37,7 +41,7 @@ export default function App() {
           </button>
         </nav>
       </header>
-      {tab === "live" ? <Live /> : tab === "replay" ? <Replay /> : <Sandbox />}
+      {tab === "live" ? <Live /> : tab === "replay" ? <Replay /> : tab === "tunnel" ? <Tunnel /> : <Sandbox />}
     </div>
     </>
   );

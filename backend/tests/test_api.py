@@ -98,3 +98,20 @@ def test_live_game_with_no_play_yet_returns_409_not_502(client, monkeypatch):
     monkeypatch.setattr(live, "snapshot", lambda pk: live.parse_snapshot(pre))
     r = client.get("/live/123")
     assert r.status_code == 409 and "not have started" in r.json()["detail"]
+
+
+def test_paths_endpoint(client):
+    r = client.get("/paths/1").json()
+    assert set(r["paths"]) == {"FF", "SL"} and r["name"] == "Pitcher, Test"
+    assert client.get("/paths/2").json()["paths"] == {}
+    assert client.get("/paths/999").status_code == 404
+
+
+def test_replay_feel_endpoint(client, modules, monkeypatch):
+    import pandas as pd
+    game = pd.DataFrame({"pitcher": [1, 1], "pitch_type": ["FF", "FF"], "player_name": ["Arm, Test"] * 2, "inning": [1, 1],
+                         "release_speed": [94.0, 95.0]})
+    monkeypatch.setattr(modules.replay, "game_pitches", lambda gk: game if gk == 7 else game.iloc[0:0])
+    body = client.get("/replay/7/feel").json()
+    assert body["pitchers"][0]["pitcher_id"] == 1 and len(body["pitchers"][0]["points"]) == 2
+    assert client.get("/replay/8/feel").status_code == 404
