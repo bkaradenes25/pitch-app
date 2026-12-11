@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { api, post } from "../api";
+import { FeelPanel } from "../components/FeelPanel";
 import { Results } from "../components/Results";
 import { Scoreboard } from "../components/Scoreboard";
 import { errMsg } from "../format";
-import type { ReplayGame, ReplayStep, RunCreated, ScoreboardStats } from "../types";
+import type { FeelGame, ReplayGame, ReplayStep, RunCreated, ScoreboardStats } from "../types";
 
 export function Replay() {
   const [games, setGames] = useState<ReplayGame[]>([]);
@@ -12,6 +13,7 @@ export function Replay() {
   const [idx, setIdx] = useState(0);
   const [step, setStep] = useState<ReplayStep | null>(null);
   const [sb, setSb] = useState<ScoreboardStats | null>(null);
+  const [feel, setFeel] = useState<FeelGame | null>(null);
   const [backtest, setBacktest] = useState<ScoreboardStats | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1200);
@@ -35,6 +37,10 @@ export function Replay() {
       setStep(null);
       setSb(null);
       setErr("");
+      setFeel(null);
+      api<FeelGame>(`/replay/${gk}/feel`)
+        .then(setFeel)
+        .catch(() => setFeel(null)); // an older backend has no Feel: the panel just stays hidden
       setPlaying(true);
     } catch (e) {
       setErr(errMsg(e));
@@ -79,6 +85,7 @@ export function Replay() {
               setRunId(null);
               setStep(null);
               setSb(null);
+              setFeel(null);
             }}
           >
             <option value="">Select a game…</option>
@@ -128,6 +135,7 @@ export function Replay() {
           <Results data={step} pitches={[{ plate_x: step.actual_x, plate_z: step.actual_z, type: step.actual_pitch, traj: step.actual_traj }]} />
         </>
       )}
+      {step && <FeelPanel game={feel} pitcherId={step.pitcher_id} upTo={idx - 1} />}
       <Scoreboard sb={sb} title="This replay" />
       <Scoreboard sb={backtest} title="Full held-out backtest (python backtest.py)" />
       <p className="muted">

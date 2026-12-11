@@ -14,4 +14,8 @@ describe("Pitch3D", () => {
     render(<Pitch3D rec={rec} />);
     expect(screen.getByText(/needs WebGL/)).toBeInTheDocument();
   });
+  it("also copes with no recommendation (the Tunnel view passes only pitches)", () => {
+    render(<Pitch3D pitches={[]} playAll marker={25} />);
+    expect(screen.getByText(/needs WebGL/)).toBeInTheDocument();
+  });
 });

@@ -69,6 +69,15 @@ def batters():
     return recommender.list_batters()
 
 
+@app.get("/paths/{pitcher_id}")
+def paths(pitcher_id: int):
+    """A pitcher's average flight path per pitch type, for the Tunnel view."""
+    try:
+        return recommender.pitch_paths(pitcher_id)
+    except KeyError:
+        raise HTTPException(404, "unknown pitcher")
+
+
 @app.post("/recommend")
 def recommend(req: RecommendRequest):
     return recommender.recommend(req.pitcher_id, req.state.model_dump(), req.batter_id)
@@ -107,6 +116,15 @@ def replay_step(game_pk: int, req: StepRequest):
         return replay.step(game_pk, req.index, req.run_id)
     except IndexError:
         raise HTTPException(404, "pitch index out of range")
+
+
+@app.get("/replay/{game_pk}/feel")
+def replay_feel(game_pk: int):
+    """How each pitcher's game compares with his own normal, pitch by pitch (the Replay tab's Feel panel)."""
+    try:
+        return replay.game_feel(game_pk)
+    except IndexError:
+        raise HTTPException(404, "unknown game")
 
 
 # ---- live MLB data ---------------------------------------------------------------
